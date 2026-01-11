@@ -109,10 +109,20 @@ void update_correction_history(const Position& pos,
     constexpr int nonPawnWeight = 178;
     auto&         shared        = workerThread.sharedHistory;
 
-    shared.pawn_correction_entry(pos).at(us).pawn << bonus;
-    shared.minor_piece_correction_entry(pos).at(us).minor << bonus * 156 / 128;
-    shared.nonpawn_correction_entry<WHITE>(pos).at(us).nonPawnWhite << bonus * nonPawnWeight / 128;
-    shared.nonpawn_correction_entry<BLACK>(pos).at(us).nonPawnBlack << bonus * nonPawnWeight / 128;
+    auto pce = shared.pawn_correction_entry(pos).at(us).pawn.local_copy();
+    auto mpc = shared.minor_piece_correction_entry(pos).at(us).minor.local_copy();
+    auto nwpc = shared.nonpawn_correction_entry<WHITE>(pos).at(us).nonPawnWhite.local_copy();
+    auto bnpc = shared.nonpawn_correction_entry<BLACK>(pos).at(us).nonPawnBlack.local_copy();
+
+    pce << bonus;
+    mpc << bonus * 156 / 128;
+    nwpc << bonus * nonPawnWeight / 128;
+    bnpc << bonus * nonPawnWeight / 128;
+
+    shared.pawn_correction_entry(pos).at(us).pawn.write_back(pce);
+    shared.minor_piece_correction_entry(pos).at(us).minor.write_back(mpc);
+    shared.nonpawn_correction_entry<WHITE>(pos).at(us).nonPawnWhite.write_back(nwpc);
+    shared.nonpawn_correction_entry<BLACK>(pos).at(us).nonPawnBlack.write_back(bnpc);
 
     if (m.is_ok())
     {

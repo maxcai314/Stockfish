@@ -67,6 +67,16 @@ struct StatsEntry {
             entry = v;
     }
 
+    StatsEntry<T, D, false> local_copy() const {
+        StatsEntry<T, D, false> copy;
+        copy = *this;
+        return copy;
+    }
+
+    void write_back(const StatsEntry<T, D, false>& local) {
+        *this = local;
+    }
+
     operator T() const {
         if constexpr (Atomic)
             return entry.load(std::memory_order_relaxed);
