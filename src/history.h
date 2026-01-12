@@ -33,6 +33,19 @@
 #include "misc.h"
 #include "position.h"
 
+// warning: this code is non-idiomatic.
+// this is purely for testing purposes, and should be be cleaned up if used.
+#if defined(__has_feature) && __has_feature(thread_sanitizer)
+    #define NO_SANITIZE_THREAD __attribute__((no_sanitize_thread))
+#else
+    #define NO_SANITIZE_THREAD
+#endif
+#if defined(__x86_64__) || defined(_M_X64)
+    #define ARCH_X86_64 1
+#else
+    #define ARCH_X86_64 0
+#endif
+
 namespace Stockfish {
 
 constexpr int PAWN_HISTORY_BASE_SIZE   = 8192;  // has to be a power of 2
@@ -57,31 +70,32 @@ struct StatsEntry {
     static_assert(std::is_arithmetic_v<T>, "Not an arithmetic type");
 
    private:
-    std::conditional_t<Atomic, std::atomic<T>, T> entry;
+    std::conditional_t<Atomic, std::conditional_t<ARCH_X86_64, volatile T, std::atomic<T>>, T> entry;
 
    public:
     void operator=(const T& v) {
-        if constexpr (Atomic)
+        if constexpr (Atomic && !ARCH_X86_64)
             entry.store(v, std::memory_order_relaxed);
         else
             entry = v;
     }
 
-    StatsEntry<T, D, false> local_copy() const {
+    operator T() const {
+        if constexpr (Atomic && !ARCH_X86_64)
+            return entry.load(std::memory_order_relaxed);
+        else
+            return entry;
+    }
+
+    // these functions are the exact same, but are marked differently for thread sanitizer
+    NO_SANITIZE_THREAD StatsEntry<T, D, false> local_copy() const {
         StatsEntry<T, D, false> copy;
         copy = *this;
         return copy;
     }
 
-    void write_back(const StatsEntry<T, D, false>& local) {
+    NO_SANITIZE_THREAD void write_back(const StatsEntry<T, D, false>& local) {
         *this = local;
-    }
-
-    operator T() const {
-        if constexpr (Atomic)
-            return entry.load(std::memory_order_relaxed);
-        else
-            return entry;
     }
 
     void operator<<(int bonus) {
